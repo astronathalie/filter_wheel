@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Filter Wheel COM Calculator — Free Counterweight</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f8f7f4; color: #2c2c2a; padding: 1rem; }
+  .main { max-width: 700px; margin: 0 auto; }
+  h1 { font-size: 18px; font-weight: 500; margin: 0 0 1rem; }
+  .wheel-wrap { display: flex; justify-content: center; margin: 0 0 1rem; }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 1rem; }
+  .slot-row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; border: 0.5px solid #d3d1c7; background: #fff; }
+  .slot-row.locked { border-color: #378ADD; background: #E6F1FB; }
+  .slot-label { font-size: 13px; font-weight: 500; min-width: 20px; }
+  .slot-name { font-size: 12px; color: #5F5E5A; flex: 1; min-width: 0; }
+  .slot-name input[type=text] { width: 100%; font-size: 12px; padding: 2px 4px; border: 0.5px solid #d3d1c7; border-radius: 4px; background: #f1efe8; }
+  .slot-mass { width: 60px; }
+  .slot-mass input { width: 100%; font-size: 13px; text-align: right; padding: 2px 4px; border: 0.5px solid #d3d1c7; border-radius: 4px; }
+  .lock-btn { cursor: pointer; font-size: 14px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 4px; border: 0.5px solid #d3d1c7; background: #f1efe8; color: #5F5E5A; user-select: none; }
+  .lock-btn.locked { background: #E6F1FB; color: #185FA5; border-color: #378ADD; }
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; margin: 0 0 1rem; }
+  .stat-card { flex: 1; min-width: 100px; padding: 0.75rem 1rem; background: #f1efe8; border-radius: 8px; }
+  .stat-label { font-size: 12px; color: #5F5E5A; margin: 0 0 4px; }
+  .stat-value { font-size: 18px; font-weight: 500; }
+  .section { margin: 1rem 0 0; padding: 1rem; border-radius: 8px; border: 0.5px solid #d3d1c7; background: #fff; }
+  .section-title { font-size: 14px; font-weight: 500; margin: 0 0 8px; }
+  .section-desc { font-size: 12px; color: #5F5E5A; margin: 0 0 10px; }
+  .opt-result { font-size: 13px; margin: 8px 0 0; white-space: pre-line; }
+  .color-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .cw-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }
+  .cw-row label { font-size: 13px; color: #5F5E5A; min-width: 50px; }
+  .cw-row input[type=number] { width: 80px; font-size: 13px; text-align: right; padding: 2px 4px; border: 0.5px solid #d3d1c7; border-radius: 4px; }
+  .cw-row input[type=range] { flex: 1; max-width: 200px; }
+  .cw-readout { font-size: 12px; color: #5F5E5A; margin: 4px 0 0; }
+  button { padding: 6px 14px; font-size: 13px; border: 0.5px solid #b4b2a9; border-radius: 6px; background: #fff; cursor: pointer; }
+  button:hover { background: #f1efe8; }
+</style>
+</head>
+<body>
+<div class="main">
+  <h1>ZWO EFW 7x2" — Filter Wheel COM Calculator (all params free)</h1>
+  <div class="wheel-wrap"><canvas id="wheel" width="360" height="360"></canvas></div>
+  <div class="stats">
+    <div class="stat-card"><div class="stat-label">Total mass</div><div class="stat-value" id="total-mass">0 g</div></div>
+    <div class="stat-card"><div class="stat-label">COM offset</div><div class="stat-value" id="com-offset">0 mm</div></div>
+    <div class="stat-card"><div class="stat-label">COM angle</div><div class="stat-value" id="com-angle">--</div></div>
+  </div>
+  <div id="slot-controls" class="controls"></div>
+
+  <div class="section">
+    <div class="section-title">Balancing mass</div>
+    <div class="section-desc">Place an additional mass at any radius and angle on the wheel. Angle 0 = right (3 o'clock), 90 = down, -90 = up. The balancing mass is shown as a white diamond on the wheel.</div>
+    <div class="cw-row">
+      <label>Mass</label><input type="number" id="cw-mass" min="0" step="0.1" value="0" placeholder="g" oninput="draw()">
+      <span style="font-size:12px;color:#5F5E5A">g</span>
+    </div>
+    <div class="cw-row">
+      <label>Radius</label><input type="number" id="cw-radius" min="0" step="1" value="62" placeholder="mm" oninput="draw()">
+      <span style="font-size:12px;color:#5F5E5A">mm from center</span>
+    </div>
+    <div class="cw-row">
+      <label>Angle</label>
+      <input type="range" id="cw-angle" min="-180" max="180" step="1" value="0" oninput="draw()">
+      <span style="font-size:13px;font-weight:500;min-width:36px" id="cw-angle-out">0°</span>
+    </div>
+    <div class="cw-readout" id="cw-readout"></div>
+    <div style="margin:10px 0 0">
+      <button onclick="autoBalance()">Auto-calculate ideal balancing mass</button>
+    </div>
+    <div class="opt-result" id="auto-result"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Optimize unlocked filter positions</div>
+    <div class="section-desc">Lock filters in place, then optimize the remaining ones to minimize COM offset (includes balancing mass if set).</div>
+    <button onclick="optimize()">Optimize arrangement</button>
+    <div class="opt-result" id="opt-result"></div>
+  </div>
+</div>
+
+<script>
+const N = 7;
+const RADIUS = 62;
+const SLOT_COLORS = ['#378ADD','#1D9E75','#E24B4A','#EF9F27','#7F77DD','#D4537E','#639922'];
+
+let slots = [];
+for (let i = 0; i < N; i++) {
+  const angle = (2 * Math.PI * i) / N - Math.PI / 2;
+  slots.push({ index: i, angle, x: RADIUS * Math.cos(angle), y: RADIUS * Math.sin(angle), mass: 0, name: '', locked: false });
+}
+
+function getCW() {
+  const mass = parseFloat(document.getElementById('cw-mass').value) || 0;
+  const r = parseFloat(document.getElementById('cw-radius').value) || 0;
+  const aDeg = parseFloat(document.getElementById('cw-angle').value) || 0;
+  const aRad = aDeg * Math.PI / 180;
+  return { mass, r, aDeg, aRad, x: r * Math.cos(aRad), y: r * Math.sin(aRad) };
+}
+
+function getCOM() {
+  let totalMass = 0, cx = 0, cy = 0;
+  slots.forEach(s => { totalMass += s.mass; cx += s.mass * s.x; cy += s.mass * s.y; });
+  const cw = getCW();
+  if (cw.mass > 0) { totalMass += cw.mass; cx += cw.mass * cw.x; cy += cw.mass * cw.y; }
+  if (totalMass === 0) return { x: 0, y: 0, totalMass: 0, offset: 0, angleDeg: 0 };
+  cx /= totalMass; cy /= totalMass;
+  const offset = Math.sqrt(cx * cx + cy * cy);
+  const angleDeg = Math.atan2(cy, cx) * 180 / Math.PI;
+  return { x: cx, y: cy, totalMass, offset, angleDeg };
+}
+
+function getCOMFiltersOnly() {
+  let totalMass = 0, cx = 0, cy = 0;
+  slots.forEach(s => { totalMass += s.mass; cx += s.mass * s.x; cy += s.mass * s.y; });
+  if (totalMass === 0) return { x: 0, y: 0, totalMass: 0, offset: 0, angleDeg: 0 };
+  cx /= totalMass; cy /= totalMass;
+  const offset = Math.sqrt(cx * cx + cy * cy);
+  const angleDeg = Math.atan2(cy, cx) * 180 / Math.PI;
+  return { x: cx, y: cy, totalMass, offset, angleDeg };
+}
+
+function buildControls() {
+  const el = document.getElementById('slot-controls');
+  el.innerHTML = '';
+  slots.forEach((s, i) => {
+    const row = document.createElement('div');
+    row.className = 'slot-row' + (s.locked ? ' locked' : '');
+    row.innerHTML = `
+      <div class="color-dot" style="background:${SLOT_COLORS[i]}"></div>
+      <div class="slot-label">${i + 1}</div>
+      <div class="slot-name"><input type="text" placeholder="Filter name" value="${s.name}" onchange="slots[${i}].name=this.value;draw()"></div>
+      <div class="slot-mass"><input type="number" min="0" step="0.1" placeholder="g" value="${s.mass || ''}" onchange="slots[${i}].mass=parseFloat(this.value)||0;draw()"></div>
+      <div class="lock-btn ${s.locked ? 'locked' : ''}" onclick="toggleLock(${i})">${s.locked ? '\u{1f512}' : '\u{1f513}'}</div>
+    `;
+    el.appendChild(row);
+  });
+}
+
+function toggleLock(i) { slots[i].locked = !slots[i].locked; buildControls(); draw(); }
+
+function draw() {
+  const canvas = document.getElementById('wheel');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const ox = W / 2, oy = H / 2;
+  const scale = 1.85;
+
+  ctx.clearRect(0, 0, W, H);
+
+  const cwR = parseFloat(document.getElementById('cw-radius').value) || 0;
+  const maxR = Math.max(RADIUS, cwR);
+  const wheelR = maxR * scale + 30;
+  ctx.beginPath(); ctx.arc(ox, oy, wheelR, 0, 2 * Math.PI);
+  ctx.fillStyle = '#F1EFE8'; ctx.fill();
+  ctx.strokeStyle = '#B4B2A9'; ctx.lineWidth = 1; ctx.stroke();
+
+  [20, 40, 60, 80].forEach(r => {
+    if (r * scale < wheelR - 5) {
+      ctx.beginPath(); ctx.arc(ox, oy, r * scale, 0, 2 * Math.PI);
+      ctx.strokeStyle = 'rgba(0,0,0,0.05)'; ctx.lineWidth = 0.5; ctx.stroke();
+    }
+  });
+
+  ctx.beginPath(); ctx.arc(ox, oy, 12, 0, 2 * Math.PI);
+  ctx.fillStyle = '#D3D1C7'; ctx.fill(); ctx.strokeStyle = '#B4B2A9'; ctx.lineWidth = 0.5; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(ox - 6, oy); ctx.lineTo(ox + 6, oy); ctx.moveTo(ox, oy - 6); ctx.lineTo(ox, oy + 6);
+  ctx.strokeStyle = '#888780'; ctx.lineWidth = 0.5; ctx.stroke();
+
+  const fR = 25.4 * scale;
+  slots.forEach((s, i) => {
+    const sx = ox + s.x * scale, sy = oy + s.y * scale;
+    ctx.beginPath(); ctx.arc(sx, sy, fR, 0, 2 * Math.PI);
+    ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.strokeStyle = SLOT_COLORS[i]; ctx.lineWidth = s.locked ? 2.5 : 1.5; ctx.stroke();
+    ctx.font = '500 13px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = SLOT_COLORS[i]; ctx.fillText((i + 1).toString(), sx, sy - 8);
+    if (s.mass > 0) { ctx.font = '400 11px -apple-system, sans-serif'; ctx.fillStyle = '#5F5E5A'; ctx.fillText(s.mass.toFixed(1) + 'g', sx, sy + 7); }
+    if (s.name) { ctx.font = '400 10px -apple-system, sans-serif'; ctx.fillStyle = '#888780'; ctx.fillText(s.name.substring(0, 8), sx, sy + 19); }
+    if (s.locked) { ctx.font = '10px sans-serif'; ctx.fillText('\u{1f512}', sx + fR - 8, sy - fR + 10); }
+  });
+
+  // Balancing mass diamond
+  const cw = getCW();
+  if (cw.r > 0) {
+    const bx = ox + cw.x * scale, by = oy + cw.y * scale;
+    ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(bx, by);
+    ctx.strokeStyle = 'rgba(0,0,0,0.1)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
+    const ds = 7;
+    ctx.beginPath(); ctx.moveTo(bx, by - ds); ctx.lineTo(bx + ds, by); ctx.lineTo(bx, by + ds); ctx.lineTo(bx - ds, by); ctx.closePath();
+    ctx.fillStyle = cw.mass > 0 ? '#fff' : '#D3D1C7'; ctx.fill();
+    ctx.strokeStyle = cw.mass > 0 ? '#444441' : '#B4B2A9'; ctx.lineWidth = 1.5; ctx.stroke();
+    if (cw.mass > 0) {
+      ctx.font = '500 10px -apple-system, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#5F5E5A';
+      ctx.fillText(cw.mass.toFixed(1) + 'g', bx + 10, by + 3);
+    }
+  }
+
+  // COM marker
+  const com = getCOM();
+  if (com.totalMass > 0) {
+    const cpx = ox + com.x * scale, cpy = oy + com.y * scale;
+    ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(cpx, cpy);
+    ctx.strokeStyle = '#E24B4A'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(cpx, cpy, 5, 0, 2 * Math.PI);
+    ctx.fillStyle = '#E24B4A'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.font = '500 11px -apple-system, sans-serif'; ctx.fillStyle = '#E24B4A'; ctx.textAlign = 'left';
+    ctx.fillText('COM', cpx + 8, cpy + 3);
+  }
+
+  document.getElementById('total-mass').textContent = com.totalMass.toFixed(1) + ' g';
+  document.getElementById('com-offset').textContent = com.offset.toFixed(2) + ' mm';
+  document.getElementById('com-angle').textContent = com.totalMass > 0 ? Math.round(com.angleDeg) + '\u00B0' : '--';
+  document.getElementById('cw-angle-out').textContent = Math.round(cw.aDeg) + '\u00B0';
+
+  if (cw.mass > 0 && cw.r > 0) {
+    document.getElementById('cw-readout').textContent = `Balance mass at (${cw.x.toFixed(1)}, ${cw.y.toFixed(1)}) mm, r=${cw.r.toFixed(1)} mm, \u03B8=${Math.round(cw.aDeg)}\u00B0`;
+  } else {
+    document.getElementById('cw-readout').textContent = '';
+  }
+}
+
+function autoBalance() {
+  const fo = getCOMFiltersOnly();
+  if (fo.totalMass === 0) { document.getElementById('auto-result').textContent = 'No filter masses entered.'; return; }
+  if (fo.offset < 0.01) { document.getElementById('auto-result').textContent = 'Filters are already balanced \u2014 no counterweight needed.'; return; }
+
+  const r = parseFloat(document.getElementById('cw-radius').value) || 62;
+  const thetaOpp = Math.atan2(fo.y, fo.x) + Math.PI;
+  const idealMass = fo.totalMass * fo.offset / r;
+  let angleDeg = thetaOpp * 180 / Math.PI;
+  if (angleDeg > 180) angleDeg -= 360;
+  if (angleDeg < -180) angleDeg += 360;
+
+  document.getElementById('cw-mass').value = idealMass.toFixed(2);
+  document.getElementById('cw-angle').value = Math.round(angleDeg);
+  draw();
+
+  const com = getCOM();
+  let msg = `Ideal balancing mass: ${idealMass.toFixed(2)} g`;
+  msg += `\nPlaced at radius ${r} mm, angle ${Math.round(angleDeg)}\u00B0`;
+  msg += `\nResulting COM offset: ${com.offset.toFixed(3)} mm`;
+  msg += `\n\nFilter-only COM was at offset ${fo.offset.toFixed(2)} mm, angle ${Math.round(Math.atan2(fo.y, fo.x) * 180 / Math.PI)}\u00B0`;
+  msg += `\nCounterweight placed directly opposite.`;
+  document.getElementById('auto-result').textContent = msg;
+}
+
+function optimize() {
+  const unlocked = slots.filter(s => !s.locked && s.mass > 0);
+  if (unlocked.length < 2) { document.getElementById('opt-result').textContent = 'Need at least 2 unlocked filters with mass to optimize.'; return; }
+  const unlockedIndices = unlocked.map(s => s.index);
+  const unlockedMasses = unlocked.map(s => ({ mass: s.mass, name: s.name }));
+  const perms = permutations(unlockedMasses);
+  let bestOffset = Infinity, bestPerm = null;
+  const origCOM = getCOM();
+
+  perms.forEach(perm => {
+    perm.forEach((m, j) => { slots[unlockedIndices[j]].mass = m.mass; slots[unlockedIndices[j]].name = m.name; });
+    const com = getCOM();
+    if (com.offset < bestOffset) { bestOffset = com.offset; bestPerm = perm.map(p => ({ ...p })); }
+  });
+
+  if (bestPerm) {
+    bestPerm.forEach((m, j) => { slots[unlockedIndices[j]].mass = m.mass; slots[unlockedIndices[j]].name = m.name; });
+    buildControls(); draw();
+    const improvement = origCOM.offset - bestOffset;
+    let msg = `Best arrangement found!\nCOM offset: ${bestOffset.toFixed(2)} mm`;
+    if (improvement > 0.01) msg += ` (improved by ${improvement.toFixed(2)} mm)`;
+    else msg += `\nAlready optimal (or very close).`;
+    msg += `\n\nSlot assignments:`;
+    slots.forEach((s, i) => { if (s.mass > 0) msg += `\n  Slot ${i + 1}: ${s.name || '(unnamed)'} \u2014 ${s.mass.toFixed(1)} g${s.locked ? ' [locked]' : ''}`; });
+    document.getElementById('opt-result').textContent = msg;
+  }
+}
+
+function permutations(arr) {
+  if (arr.length <= 1) return [arr];
+  const result = [];
+  for (let i = 0; i < arr.length; i++) {
+    const rest = [...arr.slice(0, i), ...arr.slice(i + 1)];
+    permutations(rest).forEach(p => result.push([arr[i], ...p]));
+  }
+  return result;
+}
+
+buildControls();
+draw();
+</script>
+</body>
+</html>
